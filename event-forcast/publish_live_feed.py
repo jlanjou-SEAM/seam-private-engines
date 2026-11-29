@@ -100,7 +100,7 @@ def native_predictions(tracker, now=None):
     return result
 
 
-def publish(tracker_path, analysis_path, output):
+def publish(tracker_path, analysis_path, output, runtime_results=None):
     tracker = json.loads(tracker_path.read_text(encoding='utf-8'))
     sources, official = [], []
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -114,6 +114,15 @@ def publish(tracker_path, analysis_path, output):
         native.update(status='executed', manifold_entries=analysis.get('manifold_entry_count'),
                       resolved_operators=analysis.get('resolved'), unresolved_operators=analysis.get('unresolved'))
     events = native_predictions(tracker)
+    clusters = []
+    if runtime_results is not None:
+        runtime_results = Path(runtime_results)
+        analysis = json.loads((runtime_results / 'volcanic_manifold_analysis.json').read_text(encoding='utf-8'))
+        clusters = json.loads((runtime_results / 'SEAM_Event_Matrix_Clusters.json').read_text(encoding='utf-8'))['clusters']
+        native = {'status': 'executed', 'engine': 'SEAM_Event_Runtime',
+                  'manifold_entries': analysis['records_scanned'],
+                  'signature_matches': analysis['total_manifold_events'],
+                  'cluster_count': len(clusters), 'generated_utc': analysis['generated_utc']}
     # Bound public output without pretending the displayed subset is the complete feed.
     official.sort(key=lambda row: row.get('issued_utc') or row.get('observed_utc') or '', reverse=True)
     data = {'schema': 'SEAM_LIVE_FEED_V1', 'generated_utc': utc().isoformat(),
@@ -122,7 +131,9 @@ def publish(tracker_path, analysis_path, output):
             'event_count': len(events), 'events': events,
             'official_observation_count': len(official), 'official_observations': official[:200],
             'seam_execution': native,
-            'prediction_status': 'available' if events else 'No current native event predictions; event decoder is not implemented.'}
+            'native_clusters': clusters,
+            'event_list_url': './public/data/SEAM_Event_List.xml' if runtime_results else None,
+            'prediction_status': 'available' if events else 'Native candidates are shown separately; no reconciled physical predictions are published.'}
     output.parent.mkdir(parents=True, exist_ok=True)
     temp = output.with_suffix('.tmp')
     temp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
@@ -137,5 +148,6 @@ if __name__ == '__main__':
     parser.add_argument('--tracker', type=Path, required=True)
     parser.add_argument('--analysis', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--runtime-results', type=Path)
     args = parser.parse_args()
-    publish(args.tracker, args.analysis, args.output)
+    publish(args.tracker, args.analysis, args.output, args.runtime_results)

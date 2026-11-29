@@ -54,7 +54,7 @@ jobs:
 
       - name: Test live feed publication
         working-directory: backend/event-forcast
-        run: python3 -m unittest test_publish_live_feed.py test_backend_processor.py
+        run: python3 -m unittest test_publish_live_feed.py test_backend_processor.py test_event_master.py
 
       - name: Step 2 - Ingest raw data into manifold
         run: |
@@ -67,10 +67,21 @@ jobs:
           echo "Manifold ingestion complete"
           ls -lh continuum/manifold_store_live/ 2>/dev/null || echo "Manifold store not yet available"
 
-      - name: Step 2b - Build SEAM manifold from raw store (not committed)
-        run: |
-          cd ${{ github.workspace }}/backend/event-forcast
-          python3 seam_runtime/build_manifold_from_store.py --store continuum/manifold_store_live --out "${{ runner.temp }}/manifold.arcv"
+      - name: Build complete event Manifold from preserved captures
+        working-directory: backend/event-forcast
+        run: python3 build_event_master.py --store continuum/manifold_store_live --out "${{ runner.temp }}/continuum_master_72h.json"
+
+      - name: Execute supplied event runtime
+        working-directory: backend/event-forcast/event_runtime
+        run: python3 -B produce_events.py "${{ runner.temp }}/continuum_master_72h.json"
+
+      - name: Retain native execution evidence privately
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: event-runtime-evidence
+          path: backend/event-forcast/event_runtime/results/
+          retention-days: 7
 
       - name: Checkout public frontend repo
         uses: actions/checkout@v4
@@ -79,20 +90,6 @@ jobs:
           fetch-depth: 1
           path: frontend
           token: ${{ secrets.SEAM_GITHUB_TOKEN }}
-
-      - name: Run operator diagnostics
-        env:
-          PUBLIC_REPO_PATH: ${{ github.workspace }}/backend/event-forcast
-          MANIFOLD_PATH: ${{ runner.temp }}/manifold.arcv
-          SEAM_OUTPUT_ROOT: ${{ github.workspace }}/backend/event-forcast
-          SEAM_ROOT: ${{ github.workspace }}/backend/event-forcast
-          SEAM_RETRIEVAL_MODE: live
-          SEAM_BACKFILL_HOURS: 0
-          SEAM_RUN_ONCE: 1
-        run: |
-          cd ${{ github.workspace }}/backend/event-forcast
-          set -o pipefail
-          python3 backend_processor_live.py 2>&1 | tail -20
 
       - name: Copy cycle logs to frontend
         run: |
@@ -104,7 +101,9 @@ jobs:
           python3 backend/event-forcast/publish_live_feed.py \
             --tracker frontend/continuum/event_tracker.json \
             --analysis backend/event-forcast/seam_runtime/volcanic_analysis.json \
+            --runtime-results backend/event-forcast/event_runtime/results \
             --output frontend/public/data/live.json
+          cp backend/event-forcast/event_runtime/results/SEAM_Event_List.xml frontend/public/data/SEAM_Event_List.xml
 
       # Publish allowlist only. The public Pages site reads exactly these files:
       #   public/data/live.json, continuum/event_tracker.json, continuum/cycle_log.json
@@ -115,7 +114,7 @@ jobs:
           cd ${{ github.workspace }}/frontend
           git config user.name "SEAM Bot"
           git config user.email "seam@github.local"
-          for f in public/data/live.json continuum/event_tracker.json continuum/cycle_log.json; do
+          for f in public/data/live.json public/data/SEAM_Event_List.xml continuum/event_tracker.json continuum/cycle_log.json; do
             if [ -f "$f" ]; then
               git add -- "$f"
             fi
