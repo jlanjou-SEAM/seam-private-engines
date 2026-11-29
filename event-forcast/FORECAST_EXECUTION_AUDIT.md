@@ -1,4 +1,29 @@
-# Forecast execution audit — November 17, 2026
+# Forecast execution audit
+
+## November 28, 2026 — supplied event engine integration
+
+The user supplied `SEAM_Event_Runtime.zip` as the event engine to pair with
+the existing real-time capture. The active workflow now builds a JSON master
+with `build_event_master.py` and invokes the supplied `produce_events.py`.
+The supplied native sources, runner, evidence helper, and serializer are unchanged.
+The prior 66-operator diagnostic path is no longer the active workflow path.
+
+The adapter retains every preserved capture, its exact bytes, full UTF-8 text
+and parsed JSON where available, acquisition time, and provenance. It performs
+no cross-source deduplication or truncation. The current acquisition configuration
+is unchanged; the `72h` filename is the supplied interface name and does not by
+itself establish 72 hours of capture coverage.
+
+The public feed exposes native clusters separately from reconciled physical
+predictions and offers the generated XML event list. Lock and coherence fields
+are passed through, not converted into calibrated probabilities. The archived
+May input and historical 49-record replay are not installed as live inputs.
+AI physical reconciliation described in the supplied operating method is not
+automated by this integration. No fixed event list or added solver supplies it.
+
+The following sections describe the superseded November 17 diagnostic deployment.
+
+## November 17, 2026 — historical audit
 
 ## Verified execution path
 
