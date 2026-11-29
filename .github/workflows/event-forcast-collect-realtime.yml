@@ -54,7 +54,7 @@ jobs:
 
       - name: Test live feed publication
         working-directory: backend/event-forcast
-        run: python3 -m unittest test_publish_live_feed.py test_backend_processor.py test_event_master.py
+        run: python3 -m unittest test_publish_live_feed.py test_backend_processor.py test_event_master.py test_event_lifecycle.py
 
       - name: Step 2 - Ingest raw data into manifold
         run: |
@@ -116,7 +116,10 @@ jobs:
             --analysis backend/event-forcast/seam_runtime/volcanic_analysis.json \
             --runtime-results backend/event-forcast/event_runtime/results \
             --output frontend/public/data/live.json
-          cp backend/event-forcast/event_runtime/results/SEAM_Event_List.xml frontend/public/data/SEAM_Event_List.xml
+          python3 backend/event-forcast/reconcile_event_list.py \
+            --source backend/event-forcast/event_runtime/results/SEAM_Event_List.xml \
+            --registry frontend/public/data/event_registry.json \
+            --output frontend/public/data/SEAM_Event_List.xml
 
       # Publish allowlist only. The public Pages site reads exactly these files:
       #   public/data/live.json, continuum/event_tracker.json, continuum/cycle_log.json
@@ -127,7 +130,7 @@ jobs:
           cd ${{ github.workspace }}/frontend
           git config user.name "SEAM Bot"
           git config user.email "seam@github.local"
-          for f in public/data/live.json public/data/SEAM_Event_List.xml continuum/event_tracker.json continuum/cycle_log.json; do
+          for f in public/data/live.json public/data/SEAM_Event_List.xml public/data/event_registry.json continuum/event_tracker.json continuum/cycle_log.json; do
             if [ -f "$f" ]; then
               git add -- "$f"
             fi
