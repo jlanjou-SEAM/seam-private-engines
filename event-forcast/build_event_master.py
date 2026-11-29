@@ -1,6 +1,5 @@
 """Adapt preserved captures to the supplied event runtime's master JSON input."""
 import argparse
-import base64
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -34,14 +33,14 @@ def build(store, output):
                 'captured_utc': metadata['retrieved_utc'],
                 'source_url': metadata.get('final_url') or metadata.get('request_url'),
                 'capture_metadata': metadata,
-                'payload_base64': base64.b64encode(raw).decode('ascii'),
+                'raw_file': 'raw/' + relative,
             }
-            # Keep exact bytes for every payload. Expose text/JSON to the original
-            # runtime without truncation, record filtering, or duplicate removal.
+            # Downloads stay unchanged in raw/. Expose text/JSON directly, without
+            # base64 conversion, truncation, filtering, or duplicate removal.
             try:
                 text = raw.decode('utf-8-sig')
             except UnicodeDecodeError:
-                entry['payload_encoding'] = 'base64'
+                entry['payload_format'] = 'binary-file'
             else:
                 entry['payload_text'] = text
                 try:
@@ -61,6 +60,13 @@ def build(store, output):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--store', required=True)
-    parser.add_argument('--out', required=True)
+    destination = parser.add_mutually_exclusive_group(required=True)
+    destination.add_argument('--out')
+    destination.add_argument('--out-dir')
+    parser.add_argument('--print-path', action='store_true')
     args = parser.parse_args()
-    print(json.dumps({'entries': build(args.store, args.out)['entry_count']}))
+    output = Path(args.out) if args.out else Path(args.out_dir) / (
+        'manifold+' + datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ') + '.json')
+    master = build(args.store, output)
+    print(str(output.resolve()) if args.print_path else json.dumps({
+        'entries': master['entry_count'], 'path': str(output.resolve())}))

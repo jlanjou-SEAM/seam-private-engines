@@ -8,11 +8,13 @@ with `build_event_master.py` and invokes the supplied `produce_events.py`.
 The supplied native sources, runner, evidence helper, and serializer are unchanged.
 The prior 66-operator diagnostic path is no longer the active workflow path.
 
-The adapter retains every preserved capture, its exact bytes, full UTF-8 text
-and parsed JSON where available, acquisition time, and provenance. It performs
-no cross-source deduplication or truncation. The current acquisition configuration
-is unchanged; the `72h` filename is the supplied interface name and does not by
-itself establish 72 hours of capture coverage.
+The adapter retains every preserved capture, full UTF-8 text and parsed JSON
+where available, acquisition time, and provenance. Original download bytes stay
+unchanged in `raw/`, with relative references in the JSON, including binary files.
+No base64 layer, cross-source deduplication, or truncation is added. Each master
+is saved as `manifold+YYYYMMDDTHHMMSS.ffffffZ.json` and retained with original
+downloads as a private GitHub artifact for seven days. The supplied runner copies
+that input to its fixed internal filename; it does not imply 72 hours of coverage.
 
 The public feed exposes native clusters separately from reconciled physical
 predictions and offers the generated XML event list. Lock and coherence fields

@@ -1,4 +1,3 @@
-import base64
 import json
 import tempfile
 import unittest
@@ -21,7 +20,8 @@ class EventMasterTests(unittest.TestCase):
                     'request_url': f'https://example.test/{i}'}))
             master = build(root, root / 'master.json')
             self.assertEqual(master['entry_count'], 3)
-            self.assertEqual([base64.b64decode(e['payload_base64']) for e in master['entries']], bodies)
+            self.assertEqual([(root / e['raw_file']).read_bytes() for e in master['entries']], bodies)
+            self.assertTrue(all('payload_base64' not in e for e in master['entries']))
             self.assertEqual(master['entries'][0]['payload_json'], {'features': []})
             self.assertNotIn('payload_text', master['entries'][2])
             self.assertEqual(master['entries'][1]['source_url'], 'https://example.test/1')
