@@ -1,9 +1,28 @@
 from datetime import datetime, timezone, timedelta
 import unittest
-from publish_live_feed import observations, native_predictions
+import json
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+from publish_live_feed import observations, native_predictions, publish
 
 
 class LiveFeedTests(unittest.TestCase):
+    def test_runtime_candidates_are_published_without_becoming_predictions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'tracker.json').write_text('{"events": []}')
+            (root / 'volcanic_manifold_analysis.json').write_text(json.dumps({
+                'records_scanned': 3, 'total_manifold_events': 2, 'generated_utc': '2026-11-28T00:00:00Z'}))
+            cluster = {'cluster_id': 'test', 'seam_phi': 0.8, 'lock_state': 'TARGET'}
+            (root / 'SEAM_Event_Matrix_Clusters.json').write_text(json.dumps({'clusters': [cluster]}))
+            with patch('publish_live_feed.fetch_source', return_value=({'status': 'ok'}, [])):
+                result = publish(root / 'tracker.json', root / 'absent.json', root / 'live.json', root)
+            self.assertEqual(result['native_clusters'], [cluster])
+            self.assertEqual(result['events'], [])
+            self.assertEqual(result['seam_execution']['manifold_entries'], 3)
+            self.assertNotIn('prediction_decoder', result['seam_execution'])
+
     def setUp(self):
         self.now = datetime(2026, 11, 11, 12, tzinfo=timezone.utc)
 
