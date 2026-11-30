@@ -58,7 +58,8 @@ def build(source, output, registry=None, now=None):
         title=event.findtext('clusteredRecord/officialRecords/record/title')
         if not title:
             title=(event.findtext('phenomenon') or 'Event')+' — '+(event.findtext('localization/eventLocation/cityOrLocality') or 'Location unresolved')
-        buckets[state].append({'id':identity,'state':state,'title':title,'occurred_utc':actual.isoformat() if actual else None,
+        origin='seam' if event.get('recordKind')=='seam-forecast' else 'official' if event.get('recordKind')=='historical-observation' else 'unresolved'
+        buckets[state].append({'id':identity,'state':state,'origin':origin,'title':title,'occurred_utc':actual.isoformat() if actual else None,
                                'expected_utc':event.findtext('expectedActivityUtc'),
                                'record_url':'./public/data/'+file.replace('%','%25')})
     buckets['past'].sort(key=lambda r:(timestamp(r['occurred_utc']).timestamp() if r['occurred_utc'] else float('-inf'),r['id']),reverse=True)
