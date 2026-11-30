@@ -54,7 +54,7 @@ jobs:
 
       - name: Test live feed publication
         working-directory: backend/event-forcast
-        run: python3 -m unittest test_publish_live_feed.py test_backend_processor.py test_event_master.py test_event_lifecycle.py
+        run: python3 -m unittest test_publish_live_feed.py test_backend_processor.py test_event_master.py test_event_lifecycle.py test_event_index.py
 
       - name: Step 2 - Ingest raw data into manifold
         run: |
@@ -129,6 +129,10 @@ jobs:
             --source backend/event-forcast/event_runtime/results/SEAM_Event_List.xml \
             --registry frontend/public/data/event_registry.json \
             --output frontend/public/data/SEAM_Event_List.xml
+          python3 backend/event-forcast/build_event_index.py \
+            --source frontend/public/data/SEAM_Event_List.xml \
+            --registry frontend/public/data/event_registry.json \
+            --output frontend/public/data
 
       # Publish allowlist only. The public Pages site reads exactly these files:
       #   public/data/live.json, continuum/event_tracker.json, continuum/cycle_log.json
@@ -144,6 +148,7 @@ jobs:
               git add -- "$f"
             fi
           done
+          git add -- public/data/events_index.json public/data/events/ public/data/history/
           if git diff --cached --name-only | grep -q '^continuum/manifold_store_live/\|^streams/'; then
             echo "Refusing to publish raw store or streams to public repo"; exit 1
           fi
