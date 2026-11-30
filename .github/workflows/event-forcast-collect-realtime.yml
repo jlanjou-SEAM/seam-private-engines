@@ -78,6 +78,15 @@ jobs:
         working-directory: backend/event-forcast/event_runtime
         run: python3 -B produce_events.py "${{ steps.event_manifold.outputs.path }}"
 
+      - name: Resolve clustered event output fields
+        working-directory: backend/event-forcast
+        run: |
+          python3 enrich_clustered_events.py \
+            --manifold "${{ steps.event_manifold.outputs.path }}" \
+            --results event_runtime/results \
+            --source event_runtime/results/SEAM_Event_List.xml \
+            --output event_runtime/results/SEAM_Event_List.xml
+
       - name: Retain timestamped Manifold and original downloads privately
         uses: actions/upload-artifact@v4
         with:

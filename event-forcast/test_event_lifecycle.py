@@ -5,6 +5,18 @@ from reconcile_event_list import reconcile
 
 
 class LifecycleTests(unittest.TestCase):
+    def test_cluster_links_survive_later_unmatched_capture(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);source=root/'input.xml'
+            base='<event recordKind="historical-observation"><observation utc="2026-11-29T00:00:00Z"><sourceRef provider="USGS">event1</sourceRef></observation>{}</event>'
+            def run(time,extra):
+                source.write_text(f'<seamEventList manifoldUtc="{time}"><metadata/><events>'+base.format(extra)+'</events></seamEventList>')
+                return reconcile(source,root/'registry.json',root/'output.xml')
+            run('2026-11-29T01:00:00Z','<clusteredRecord><seamClusters><cluster id="one" snapshotUtc="2026-11-29T01:00:00Z"/></seamClusters><officialRecords><record sourceUrl="https://example.test/feed" capturedUtc="2026-11-29T01:00:00Z" eventId="event1"/></officialRecords></clusteredRecord>')
+            result=run('2026-11-29T02:00:00Z','<clusteredRecord><seamClusters/><officialRecords/></clusteredRecord>')
+            self.assertIn('id="one"',result['events']['official:USGS:event1']['xml'])
+            self.assertIn('https://example.test/feed',result['events']['official:USGS:event1']['xml'])
+
     def test_forecast_actuality_and_next_cycle_remain_separate(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

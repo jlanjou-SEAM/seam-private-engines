@@ -72,6 +72,22 @@ def reconcile(source, registry_path, output):
         else:
             if any(row.get('official_id') == key for row in records.values()):
                 continue
+            previous = records.get(key)
+            if previous:
+                prior = ET.fromstring(previous['xml']).find('clusteredRecord')
+                current = event.find('clusteredRecord')
+                if prior is not None:
+                    if current is None:
+                        event.append(prior)
+                    else:
+                        # Retain actual capture lineage and native matches across refreshes.
+                        for section, tag, attrs in [('seamClusters','cluster',('id','snapshotUtc')),('officialRecords','record',('sourceUrl','capturedUtc','eventId'))]:
+                            target=current.find(section)
+                            if target is None: target=ET.SubElement(current,section)
+                            keys={tuple(n.get(k) for k in attrs) for n in target.findall(tag)}
+                            for child in prior.findall(section+'/'+tag):
+                                identity=tuple(child.get(k) for k in attrs)
+                                if identity not in keys: target.append(child);keys.add(identity)
             records[key] = {'category': 'official_only', 'xml': ET.tostring(event, encoding='unicode'),
                             'actual_utc': occurred, 'first_seen_utc': records.get(key, {}).get('first_seen_utc', captured)}
     events = root.find('events')
