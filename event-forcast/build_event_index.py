@@ -16,6 +16,8 @@ def timestamp(value):
 
 
 def classify(event, now):
+    if event.get('recordKind') == 'seam-candidate':
+        return ('tracking' if event.find('tracking').get('status') == 'tracked' else 'unresolved'), None
     actual=timestamp(event.findtext('actualActivityUtc'))
     observation=event.find('observation')
     if actual is None and observation is not None: actual=timestamp(observation.get('utc'))
@@ -43,7 +45,7 @@ def write(path,value):
 
 def build(source, output, registry=None, now=None):
     now=now or datetime.now(timezone.utc)
-    tree=ET.parse(source);root=tree.getroot();buckets={k:[] for k in ('upcoming','active','past','unresolved')}
+    tree=ET.parse(source);root=tree.getroot();buckets={k:[] for k in ('upcoming','active','tracking','past','unresolved')}
     retained=json.loads(registry.read_text(encoding='utf-8')) if registry else None
     for event in root.findall('events/event'):
         identity=event.get('id');state,actual=classify(event,now)
@@ -58,7 +60,7 @@ def build(source, output, registry=None, now=None):
         title=event.findtext('clusteredRecord/officialRecords/record/title')
         if not title:
             title=(event.findtext('phenomenon') or 'Event')+' — '+(event.findtext('localization/eventLocation/cityOrLocality') or 'Location unresolved')
-        origin='seam' if event.get('recordKind')=='seam-forecast' else 'official' if event.get('recordKind')=='historical-observation' else 'unresolved'
+        origin='seam' if event.get('recordKind') in ('seam-forecast','seam-candidate') else 'official' if event.get('recordKind')=='historical-observation' else 'unresolved'
         buckets[state].append({'id':identity,'state':state,'origin':origin,'title':title,'occurred_utc':actual.isoformat() if actual else None,
                                'expected_utc':event.findtext('expectedActivityUtc'),
                                'record_url':'./public/data/'+file.replace('%','%25')})
@@ -69,7 +71,7 @@ def build(source, output, registry=None, now=None):
         write(output/filename,{'events':buckets['past'][start:start+50]})
         history_pages.append('./public/data/'+filename)
     index={'schema':'SEAM_EVENT_INDEX_V1','generated_utc':now.isoformat(),'capture_utc':root.get('manifoldUtc'),
-           'counts':{k:len(v) for k,v in buckets.items()},'events':buckets['active']+buckets['upcoming'],
+           'counts':{k:len(v) for k,v in buckets.items()},'events':buckets['active']+buckets['upcoming']+buckets['tracking'],
            'history':{'count':len(buckets['past']),'page_size':50,'pages':history_pages},
            'unresolved_count':len(buckets['unresolved'])+len(root.findall('unresolvedCandidates/event'))}
     write(output/'events_index.json',index)

@@ -4,6 +4,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 import xml.etree.ElementTree as ET
+from track_native_candidates import accumulate
 
 
 def stamp(value):
@@ -20,6 +21,7 @@ def reconcile(source, registry_path, output):
     registry = json.loads(registry_path.read_text(encoding='utf-8')) if registry_path.exists() else {
         'schema': 'SEAM_EVENT_LIFECYCLE_V1', 'coverage_start_utc': captured, 'events': {}}
     records = registry['events']
+    raw_candidates = accumulate(root, records, captured)
     candidates = []
     incoming = list(root.findall('./events/event'))
     # Register only explicit physical forecasts; clusters are not forecasts.
@@ -43,7 +45,6 @@ def reconcile(source, registry_path, output):
         row['xml'] = serialized
     for event in incoming:
         if event.get('recordKind') == 'native-cluster-candidate':
-            candidates.append(event)
             continue
         if event.get('recordKind') != 'historical-observation':
             continue
@@ -113,6 +114,7 @@ def reconcile(source, registry_path, output):
     registry['updated_utc'] = captured
     registry_path.parent.mkdir(parents=True, exist_ok=True)
     registry_path.write_text(json.dumps(registry, ensure_ascii=False, indent=2), encoding='utf-8')
+    (registry_path.parent / 'raw_event_list.json').write_text(json.dumps(raw_candidates, ensure_ascii=False, indent=2), encoding='utf-8')
     ET.indent(root, space='  ')
     ET.ElementTree(root).write(output, encoding='utf-8', xml_declaration=True)
     return registry
