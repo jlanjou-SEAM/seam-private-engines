@@ -17,6 +17,8 @@ def timestamp(value):
 
 def classify(event, now):
     if event.get('recordKind') == 'seam-candidate':
+        if event.find('tracking/missingSinceUtc') is not None:
+            return 'unresolved', None
         return ('tracking' if event.find('tracking').get('status') == 'tracked' else 'unresolved'), None
     actual=timestamp(event.findtext('actualActivityUtc'))
     observation=event.find('observation')

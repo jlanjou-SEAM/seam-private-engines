@@ -1,8 +1,11 @@
 import unittest
+import tempfile,json
+from pathlib import Path
 import xml.etree.ElementTree as E
 from track_native_candidates import accumulate
 from build_event_index import classify
 from datetime import datetime, timezone
+from reconcile_event_list import reconcile
 
 
 def capture(score=.6, cluster='CLUSTER-1', region=True, source='DISC-ABC'):
@@ -14,6 +17,19 @@ def capture(score=.6, cluster='CLUSTER-1', region=True, source='DISC-ABC'):
 
 
 class TrackingTests(unittest.TestCase):
+    def test_raw_replacement_and_registry_append(self):
+        with tempfile.TemporaryDirectory() as folder:
+            p=Path(folder);source=p/'source.xml';registry=p/'event_registry.json'
+            for i,score in enumerate((.6,.7)):
+                root=capture(score,cluster='CLUSTER-'+str(i))
+                root.set('manifoldUtc',f'2026-11-30T{10+i}:00:00Z');E.SubElement(root,'metadata')
+                E.ElementTree(root).write(source)
+                reconcile(source,registry,p/'output.xml')
+            saved=json.loads(registry.read_text());row=next(iter(saved['events'].values()))
+            self.assertEqual(len(saved['events']),1);self.assertEqual(len(row['samples']),2)
+            raw=json.loads((p/'raw_event_list.json').read_text())
+            self.assertEqual(len(raw['candidates']),1);self.assertEqual(raw['candidates'][0]['score'],.7)
+
     def test_accumulation_replay_trend_and_dropout(self):
         rows={}
         first='2026-11-30T10:00:00Z'
@@ -39,7 +55,8 @@ class TrackingTests(unittest.TestCase):
         accumulate(E.fromstring('<root/>'),rows,'2026-11-30T11:00:00Z')
         row=next(iter(rows.values()));event=E.fromstring(row['xml'])
         self.assertEqual(len(row['samples']),1)
-        self.assertEqual(classify(event,datetime.now(timezone.utc))[0],'tracking')
+        self.assertEqual(classify(event,datetime.now(timezone.utc))[0],'unresolved')
+        self.assertEqual(event.find('tracking').get('status'),'tracked')
         self.assertIsNotNone(event.find('tracking/missingSinceUtc'))
 
     def test_no_location_or_source_false_merge(self):

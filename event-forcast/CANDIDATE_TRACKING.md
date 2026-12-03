@@ -13,7 +13,8 @@ as possible events, separately from confirmed current activity and official
 messages. The last two matched scores give strengthening, steady or weakening.
 One sample gives insufficient history. Weakening cards show Dissolving until
 they fall below FOLLOW. Missing samples do not manufacture a zero score or an
-event completion; the card explicitly notes a missing match.
+event completion. Unmatched histories are retained outside the current card
+list until a subsequent capture matches them again.
 
 Continuity requires the same regime and native two-decimal reference region,
 plus overlapping source discovery IDs. Unlocated candidates require exactly
